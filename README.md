@@ -120,16 +120,6 @@ python -m pytest tests/test_core.py -v
 
 ---
 
-## 7. Project Authors
-
-**DBMS Mini Project — Group 4**
-
-- **Arshjeet Singh** — Roll No: `25124016`
-- **Armaan Bansal** — Roll No: `25124014`
-- **Arpit Yadav** — Roll No: `25124015`
-- **Anup Kumar** — Roll No: `25124013`
-
----
 
 ## 8. Academic References
 
