@@ -1,128 +1,69 @@
 # Learned Index Visualizer
 
-**Machine Learning-Based Database Indexing | Academic Research & Evaluation System**
-
-A functional, academic database research tool that demonstrates the principles of machine learning-based database indexing and empirically compares learned models against traditional binary search.
-
-Developed for university DBMS course evaluation by **DBMS Mini Project — Group 4**.
+An interactive database indexing visualizer and benchmarking tool exploring learned index structures (Kraska et al., 2018) against traditional binary search across synthetic and SOSD benchmark distributions.
 
 ---
 
-## 1. System Overview
+## 1. Overview
 
-Database indexing structures such as B+ Trees consume substantial memory overhead and navigate fixed-depth pointer trees agnostic of data patterns. In 2018, Kraska et al. (*The Case for Learned Index Structures*, SIGMOD) demonstrated that indexes are fundamentally mathematical functions that map keys to positions:
+Traditional tree indexes such as B+ Trees incur pointer-chasing and memory overhead without exploiting key distribution patterns. Following Kraska et al. (*The Case for Learned Index Structures*, SIGMOD 2018), index lookup can be framed as approximating the Cumulative Distribution Function (CDF) of sorted keys:
 
 $$\text{Position}(x) = \lfloor N \cdot F_X(x) \rfloor$$
 
-where $F_X(x)$ is the Cumulative Distribution Function (CDF) of the sorted keys.
-
-This application provides an interactive research platform to:
-1. **Model CDFs:** Approximate key-to-position mappings using Linear Regression.
-2. **Preserve Database Semantics:** Maintain proper separation between physical heap storage (records) and logical primary index entries (sorted keys with row pointers).
-3. **Compare Key Distributions:** Evaluate model behavior across Uniform, Normal, Log-Normal, and real-world SOSD benchmark workloads.
-4. **Benchmark Overhead:** Measure the impact of framework evaluation (scikit-learn `predict`) versus direct compiled arithmetic evaluation.
+This project provides an interactive Streamlit dashboard and modular Python backend to:
+- Approximate key-to-position mappings with linear regression models.
+- Separate physical heap records from sorted `(Key, Row_ID)` index entries.
+- Compare indexing behavior across synthetic distributions and SOSD benchmark datasets.
+- Benchmark query latency and model evaluation overhead against binary search.
 
 ---
 
 ## 2. Key Features
 
-- **Academic Minimalist UI/UX:** Styled as a professional database administration and research dashboard using a dedicated design system (Off-White `#F7F8FA`, Dark Navy `#17243A`, Primary Steel Blue `#315E91`, Muted Teal `#368A83`, Charcoal `#202936`). No decorative emoji clutter or generic AI dashboard styling.
-- **Real-World SOSD Benchmark Integration:** Built-in loaders for the official SOSD learned-index benchmark suites:
-  - Wikipedia Edit Timestamps (`wiki_ts`)
-  - Amazon Book Sales Popularity Ranks (`books`)
-  - Facebook Social Graph User IDs (`fb`)
-  - OpenStreetMap 64-bit Morton Cell IDs (`osm`)
-  - User Custom CSV Upload
-- **Key-Value Record Handling:** Records are represented as full key-value rows in physical heap storage. The primary index stores `(Key, Row_ID)` pointers. When a search succeeds, the index position resolves to the physical `Row_ID`, returning the full matching record.
-- **Visual "Why Must Index Keys Be Sorted?" Explanation:** Dedicated visual comparison contrasting unsorted physical heap files with sorted index structures, explaining why sorting is mathematically necessary to form a monotonic CDF.
-- **Cross-Distribution Analysis:** Empirical comparison matrix profiling model $R^2$ fit, MAE, worst-case residual error, local search window size, and query latencies across different key distributions.
-- **Live Empirical Benchmarking:** Freshly measured query latencies using `time.perf_counter()`, verified for 0 retrieval mismatches against ground-truth binary search.
+- **SOSD & Synthetic Datasets:** Supports generated distributions (Uniform, Normal, Log-Normal), custom CSV uploads, and SOSD-style benchmark workloads (`wiki_ts`, `books`, `fb`, `osm`).
+- **Heap & Index Separation:** Models physical key-value records alongside sorted index entries and resolves matching `Row_ID` values on lookup.
+- **Sorted Key Intuition:** Visualizes unsorted physical data versus sorted index keys to illustrate why monotonicity is required for CDF approximation.
+- **Distribution & Latency Analysis:** Compares fit metrics ($R^2$, MAE, max error), error bounds, search windows, and `time.perf_counter()` query latencies with zero-mismatch checks against binary search.
+- **Multi-Page Streamlit UI:** Dedicated views for dataset exploration, learned index mechanics, side-by-side search traces, distribution comparisons, performance analytics, and theory notes.
 
 ---
 
-## 3. Evaluated Search Algorithms
+## 3. Evaluated Search Methods
 
-| Method | Conceptual Mechanism | Per-Query Overhead | Memory Complexity |
+| Method | Mechanism | Per-Query Overhead | Memory Complexity |
 |---|---|---|---|
-| **Binary Search (Baseline)** | Whole-array divide-and-conquer over sorted index | Low | $O(N)$ index keys |
-| **Naive Learned Index** | Evaluates `model.predict([[key]])` + local binary search | High (NumPy/sklearn array boxing) | $O(1)$ model + $O(W)$ window |
-| **Optimized Learned Index** | Evaluates $\text{round}(m \cdot x + c)$ + local binary search | Minimal (Direct floating-point arithmetic) | $O(1)$ model + $O(W)$ window |
+| **Binary Search (Baseline)** | Binary search over sorted index keys | Low | $O(N)$ index keys |
+| **Naive Learned Index** | `model.predict([[key]])` + local bounded search | Higher (estimator call overhead) | $O(1)$ model + $O(W)$ window |
+| **Optimized Learned Index** | Direct $\text{round}(m \cdot x + c)$ + local bounded search | Lower (direct arithmetic) | $O(1)$ model + $O(W)$ window |
 
 ---
 
-## 4. Project Architecture
+## 4. Project Structure
 
-```
+```text
 learned-index-visualizer/
-├── app.py                          # Main Streamlit dashboard router & layout
+├── app.py                          # Main Streamlit app entry point and navigation
 ├── core/
-│   ├── dataset.py                  # Synthetic generators, SOSD benchmark loader, CSV upload, & KV records
-│   ├── binary_search.py            # Baseline binary search, range-bounded search, record dereferencing
-│   ├── learned_index_model.py      # Linear Regression model, training, 3 search methods, error radius
-│   └── benchmark.py                # Reproducible live benchmarking engine with zero-mismatch verification
+│   ├── dataset.py                  # Synthetic generators, SOSD loaders, CSV ingestion, & KV records
+│   ├── binary_search.py            # Binary search, bounded search, and row dereferencing
+│   ├── learned_index_model.py      # Linear regression index, search variants, and error bounds
+│   └── benchmark.py                # Timing and correctness verification against binary search
 ├── pages/
-│   ├── overview.py                 # Academic landing page, architecture diagram, and summary cards
-│   ├── dataset_explorer.py         # 8 dataset options, duplicate statistics, sampling, & record lookup
-│   ├── learned_index.py            # "Why Must Index Keys Be Sorted?", physical vs index view, 4-step trace
-│   ├── algorithm_comparison.py     # Side-by-side search trace returning full key-value records
-│   ├── distribution_analysis.py    # Multi-distribution comparison (Uniform, Normal, Skewed, SOSD)
-│   ├── performance_analytics.py    # Live benchmarking dashboard with Plotly visualisations
-│   └── technical_explanation.py    # Database theory, CDF derivations, error bounds, and limits
+│   ├── overview.py                 # Project overview and system flow
+│   ├── dataset_explorer.py         # Dataset selection, stats, sampling, and record lookup
+│   ├── learned_index.py            # Sorted index intuition, storage layout, and lookup steps
+│   ├── algorithm_comparison.py     # Side-by-side search comparison and record retrieval
+│   ├── distribution_analysis.py    # Cross-distribution evaluation
+│   ├── performance_analytics.py    # Live benchmark charts and metrics
+│   └── technical_explanation.py    # CDF mapping, error bounds, and trade-offs
 ├── components/
-│   ├── charts.py                   # Plotly charts styled with the academic research palette
-│   ├── metrics.py                  # Minimalist academic KPI cards and callout components
-│   └── diagrams.py                 # Architecture flow, storage layout, and comparison tables
+│   ├── charts.py                   # Plotly visualizations
+│   ├── metrics.py                  # Metric and summary UI helpers
+│   └── diagrams.py                 # Architecture and layout diagrams
 ├── assets/
-│   └── style.css                   # Custom academic CSS design system
+│   └── style.css                   # Custom Streamlit styling
 ├── tests/
-│   └── test_core.py                # Comprehensive test suite (distributions, SOSD, dereferencing, 0 mismatches)
-├── requirements.txt                # Python dependencies
-├── README.md                       # Academic project documentation
-└── .gitignore                      # Git ignore rules
-```
-
----
-
-## 5. Installation and Execution
-
-### Prerequisites
-- Python 3.9 or higher
-- Windows, macOS, or Linux
-
-### Installation
-
-1. Navigate to the project directory:
-   ```powershell
-   cd "learned-index-visualizer"
-   ```
-
-2. Install dependencies:
-   ```powershell
-   pip install -r requirements.txt
-   ```
-
-3. Launch the application:
-   ```powershell
-   streamlit run app.py
-   ```
-
-4. The application will open automatically in your browser at `http://localhost:8501`.
-
----
-
-## 6. Running the Test Suite
-
-Execute the automated test suite covering all distributions, real-world SOSD loaders, record dereferencing, and zero-mismatch verification:
-
-```powershell
-python -m pytest tests/test_core.py -v
-```
-
----
-
-
-## 8. Academic References
-
-1. Kraska, T., Beutel, A., Chi, E. H., Dean, J., & Polyzotis, N. (2018). *The Case for Learned Index Structures*. In Proceedings of the 2018 International Conference on Management of Data (SIGMOD '18), pp. 489–504.
-2. Marcus, R., Kipf, A., van Renen, A., Stoian, M., Misra, S., Kemper, A., Neumann, T., & Kraska, T. (2020). *Benchmarking Learned Indexes (SOSD)*. Proceedings of the VLDB Endowment, 14(1), 1–13.
-3. Ferragina, P., & Vinciguerra, G. (2020). *The PGM-index: a compact and efficient learned index on sorted data*. Proceedings of the VLDB Endowment, 13(8), 1162–1175.
+│   └── test_core.py                # Unit and verification tests
+├── requirements.txt
+├── README.md
+└── .gitignore
